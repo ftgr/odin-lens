@@ -1,6 +1,7 @@
 package index
 
 import "core:mem"
+import "core:slice"
 import "core:strings"
 
 // Symbol_Kind is the declaration category recorded at brace depth 0.
@@ -20,11 +21,30 @@ Symbol_Kind :: enum u8 {
 // Symbol is one top-level declaration. name and file are owned by the Index
 // that produced them; index_destroy frees both.
 Symbol :: struct {
-	name:   string,
-	kind:   Symbol_Kind,
-	file:   string,
-	line:   int,
-	column: int,
+	name:   string `json:"name"`,
+	kind:   Symbol_Kind `json:"kind"`,
+	file:   string `json:"file"`,
+	line:   int `json:"line"`,
+	column: int `json:"column"`,
+}
+
+// sort_symbols puts symbols into the output contract's order: file, then line,
+// then name, then column. The column tiebreak keeps the order total when one
+// line declares the same name twice, so two runs over the same tree cannot
+// disagree. The sort is in place because the Index owns the slice.
+sort_symbols :: proc(symbols: []Symbol) {
+	slice.sort_by(symbols, proc(a, b: Symbol) -> bool {
+		if a.file != b.file {
+			return a.file < b.file
+		}
+		if a.line != b.line {
+			return a.line < b.line
+		}
+		if a.name != b.name {
+			return a.name < b.name
+		}
+		return a.column < b.column
+	})
 }
 
 // Index is an append-only collection of symbols. allocator owns the symbol

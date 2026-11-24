@@ -324,3 +324,65 @@ real :: 1
 	want := []Expected_Symbol{{.Package, "noisy"}, {.Constant, "real"}}
 	expect_symbols(t, &idx, want)
 }
+
+@(test)
+sort_symbols_total_order_test :: proc(t: ^testing.T) {
+	idx, init_err := index_init(context.allocator)
+	if !testing.expectf(t, init_err == nil, "index_init: %v", init_err) {
+		return
+	}
+	defer index_destroy(&idx, context.allocator)
+
+	// Deliberately out of order: two files, two names on one line, and two
+	// columns for the same name so every comparator key is exercised.
+	input := []struct {
+		name:   string,
+		file:   string,
+		line:   int,
+		column: int,
+	} {
+		{"zeta", "b.odin", 1, 1},
+		{"alpha", "b.odin", 1, 1},
+		{"zulu", "a.odin", 9, 1},
+		{"beta", "a.odin", 2, 5},
+		{"beta", "a.odin", 2, 2},
+	}
+	for sym in input {
+		add_err := index_add(
+			&idx,
+			sym.name,
+			.Constant,
+			sym.file,
+			sym.line,
+			sym.column,
+			context.allocator,
+		)
+		if !testing.expectf(t, add_err == nil, "index_add(%s): %v", sym.name, add_err) {
+			return
+		}
+	}
+
+	sort_symbols(idx.symbols[:])
+
+	want := []struct {
+		name:   string,
+		file:   string,
+		line:   int,
+		column: int,
+	} {
+		{"beta", "a.odin", 2, 2},
+		{"beta", "a.odin", 2, 5},
+		{"zulu", "a.odin", 9, 1},
+		{"alpha", "b.odin", 1, 1},
+		{"zeta", "b.odin", 1, 1},
+	}
+	if !testing.expect_value(t, len(idx.symbols), len(want)) {
+		return
+	}
+	for sym, i in idx.symbols {
+		testing.expect_value(t, sym.file, want[i].file, value_expr = sym.name)
+		testing.expect_value(t, sym.line, want[i].line, value_expr = sym.name)
+		testing.expect_value(t, sym.column, want[i].column, value_expr = sym.name)
+		testing.expect_value(t, sym.name, want[i].name)
+	}
+}

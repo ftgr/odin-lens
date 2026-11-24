@@ -118,10 +118,15 @@ run_tokens :: proc(command: []string, allocator: mem.Allocator) -> int {
 	}
 	defer delete(tokens, allocator)
 
-	// 4. Emit data to stdout only.
-	for tok in tokens {
-		fmt.printf("%d:%d\t%v\t%q\n", tok.line, tok.column, tok.kind, tok.text)
+	// 4. Emit data to stdout only. The formatter is shared with the golden
+	//    tests so the expected output covers the real CLI path.
+	text, render_err := render_tokens_text(tokens, allocator)
+	if render_err != nil {
+		log.errorf("tokens: %s: %v", filepath, render_err)
+		return 1
 	}
+	defer delete(text, allocator)
+	fmt.print(text)
 
 	// 5. Lexical problems do not stop the scan: the invalid token is already in
 	//    the stream, so report the first one on stderr and still succeed. The
@@ -202,9 +207,13 @@ run_symbols :: proc(command: []string, allocator: mem.Allocator) -> int {
 		defer delete(data, allocator)
 		fmt.printf("%s\n", string(data))
 	} else {
-		for sym in idx.symbols {
-			fmt.printf("%s:%d:%d\t%v\t%s\n", sym.file, sym.line, sym.column, sym.kind, sym.name)
+		text, render_err := render_symbols_text(idx.symbols[:], allocator)
+		if render_err != nil {
+			log.errorf("symbols: %s: %v", filepath, render_err)
+			return 1
 		}
+		defer delete(text, allocator)
+		fmt.print(text)
 	}
 
 	log.infof("symbols: indexed %d file(s), %d symbol(s)", stats.files, stats.symbols)

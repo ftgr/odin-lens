@@ -1,8 +1,11 @@
 package main
 
 import "core:encoding/json"
+import "core:fmt"
 import "core:mem"
+import "core:strings"
 import "index"
+import "lexer"
 
 // Symbols_Report is the JSON envelope from GUIDE 6.3. root is the path exactly
 // as the user gave it, not a cleaned or absolute path.
@@ -36,4 +39,54 @@ render_symbols_json :: proc(
 		use_enum_names = true,
 	}
 	return json.marshal(report, options, allocator)
+}
+
+// render_symbols_text formats symbols as `file:line:column<TAB>kind<TAB>name`,
+// one per line, matching the text output contract in GUIDE 6.1. text is
+// allocated with allocator and the caller frees it with delete(text, allocator).
+render_symbols_text :: proc(
+	symbols: []index.Symbol,
+	allocator: mem.Allocator,
+) -> (
+	text: string,
+	err: mem.Allocator_Error,
+) {
+	builder, builder_err := strings.builder_make(allocator)
+	if builder_err != nil {
+		return "", builder_err
+	}
+
+	for sym in symbols {
+		fmt.sbprintf(
+			&builder,
+			"%s:%d:%d\t%v\t%s\n",
+			sym.file,
+			sym.line,
+			sym.column,
+			sym.kind,
+			sym.name,
+		)
+	}
+	return strings.to_string(builder), nil
+}
+
+// render_tokens_text formats tokens as `line:column<TAB>kind<TAB>quoted text`,
+// one per line, matching the `tokens` output contract in GUIDE 6.1. text is
+// allocated with allocator and the caller frees it with delete(text, allocator).
+render_tokens_text :: proc(
+	tokens: []lexer.Token,
+	allocator: mem.Allocator,
+) -> (
+	text: string,
+	err: mem.Allocator_Error,
+) {
+	builder, builder_err := strings.builder_make(allocator)
+	if builder_err != nil {
+		return "", builder_err
+	}
+
+	for tok in tokens {
+		fmt.sbprintf(&builder, "%d:%d\t%v\t%q\n", tok.line, tok.column, tok.kind, tok.text)
+	}
+	return strings.to_string(builder), nil
 }

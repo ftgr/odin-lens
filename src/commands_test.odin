@@ -175,6 +175,13 @@ run_symbols_exit_codes :: proc(t: ^testing.T) {
 	)
 	testing.expect_value(t, empty_code, 1)
 
+	// JSON mode still emits a valid envelope, but an empty index is failure.
+	empty_json_code := run_symbols(
+		[]string{"odin-source-indexer", "symbols", empty_path, "--json"},
+		context.allocator,
+	)
+	testing.expect_value(t, empty_json_code, 1)
+
 	// A directory tree is indexed the same way as a single file.
 	temp, temp_err := os.temp_directory(context.allocator)
 	if !testing.expectf(t, temp_err == nil, "temp_directory: %v", temp_err) {
@@ -213,4 +220,68 @@ run_symbols_exit_codes :: proc(t: ^testing.T) {
 		context.allocator,
 	)
 	testing.expect_value(t, dir_code, 0)
+}
+
+@(test)
+parse_symbols_args_test :: proc(t: ^testing.T) {
+	cases := []struct {
+		args:      []string,
+		want_path: string,
+		want_json: bool,
+		want_ok:   bool,
+	} {
+		{[]string{"src"}, "src", false, true},
+		{[]string{"src", "--json"}, "src", true, true},
+		{[]string{"--json", "src"}, "src", true, true},
+		{[]string{}, "", false, false},
+		{[]string{"--json"}, "", true, false},
+		{[]string{"a", "b"}, "", false, false},
+		{[]string{"a", "--jsn"}, "", false, false},
+		{[]string{"a", "--json", "--json"}, "", false, false},
+	}
+	for c in cases {
+		path, json_output, ok := parse_symbols_args(c.args)
+		testing.expectf(
+			t,
+			path == c.want_path && json_output == c.want_json && ok == c.want_ok,
+			"parse_symbols_args(%v) = (%q, %v, %v), want (%q, %v, %v)",
+			c.args,
+			path,
+			json_output,
+			ok,
+			c.want_path,
+			c.want_json,
+			c.want_ok,
+		)
+	}
+}
+
+@(test)
+run_symbols_json_flag_test :: proc(t: ^testing.T) {
+	old_logger := context.logger
+	context.logger = log.nil_logger()
+	defer context.logger = old_logger
+
+	path := ".odin-source-indexer-symbols-json.tmp"
+	write_err := os.write_entire_file_from_string(path, "package demo\n\nName :: struct {}\n")
+	defer os.remove(path)
+	if !testing.expectf(t, write_err == nil, "could not write fixture %s: %v", path, write_err) {
+		return
+	}
+
+	// The flag is accepted on either side of the path.
+	arg_sets := [][]string {
+		{"odin-source-indexer", "symbols", path, "--json"},
+		{"odin-source-indexer", "symbols", "--json", path},
+	}
+	for args in arg_sets {
+		code := run_symbols(args, context.allocator)
+		testing.expectf(t, code == 0, "run_symbols(%v) = %d, want 0", args, code)
+	}
+
+	bad_code := run_symbols(
+		[]string{"odin-source-indexer", "symbols", path, "--jsn"},
+		context.allocator,
+	)
+	testing.expect_value(t, bad_code, 2)
 }

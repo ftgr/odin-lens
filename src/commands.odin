@@ -149,17 +149,24 @@ symbols_walk_error :: proc(
 	}
 }
 
-// run_symbols implements `symbols <file-or-dir>`: index top-level declarations
-// and print one line per symbol as `file:line:column<TAB>kind<TAB>name`.
-// Counters and warnings go to stderr. Exit codes: 0 when at least one symbol
-// was found, 1 for an unreadable root or an empty index, 2 for a usage error.
+// run_symbols implements `symbols <file-or-dir> [--json]`: index top-level
+// declarations and print them as text (`file:line:column<TAB>kind<TAB>name`) or
+// as the GUIDE 6.3 JSON envelope. Both modes sort by file, line, name, then
+// column. Counters and warnings go to stderr. Exit codes: 0 when at least one
+// symbol was found, 1 for an unreadable root or an empty index, 2 for a usage
+// error.
 run_symbols :: proc(command: []string, allocator: mem.Allocator) -> int {
-	if len(command) != 3 {
-		prog := len(command) > 0 ? command[0] : "odin-source-indexer"
-		fmt.eprintfln("usage: %s symbols <file-or-dir>", prog)
+	prog := len(command) > 0 ? command[0] : "odin-source-indexer"
+	if len(command) < 2 {
+		fmt.eprintfln("usage: %s symbols <file-or-dir> [--json]", prog)
 		return 2
 	}
-	filepath := command[2]
+
+	filepath, json_output, args_ok := parse_symbols_args(command[2:])
+	if !args_ok {
+		fmt.eprintfln("usage: %s symbols <file-or-dir> [--json]", prog)
+		return 2
+	}
 
 	arenas: index.Index_Arenas
 	index.index_arenas_init(&arenas, allocator)
@@ -184,8 +191,20 @@ run_symbols :: proc(command: []string, allocator: mem.Allocator) -> int {
 		return 1
 	}
 
-	for sym in idx.symbols {
-		fmt.printf("%s:%d:%d\t%v\t%s\n", sym.file, sym.line, sym.column, sym.kind, sym.name)
+	index.sort_symbols(idx.symbols[:])
+
+	if json_output {
+		data, json_err := render_symbols_json(filepath, stats, idx.symbols[:], allocator)
+		if json_err != nil {
+			log.errorf("symbols: %s: %v", filepath, json_err)
+			return 1
+		}
+		defer delete(data, allocator)
+		fmt.printf("%s\n", string(data))
+	} else {
+		for sym in idx.symbols {
+			fmt.printf("%s:%d:%d\t%v\t%s\n", sym.file, sym.line, sym.column, sym.kind, sym.name)
+		}
 	}
 
 	log.infof("symbols: indexed %d file(s), %d symbol(s)", stats.files, stats.symbols)

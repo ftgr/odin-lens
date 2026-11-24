@@ -9,7 +9,7 @@ public one milestone at a time.
 
 ## Status
 
-Milestones 0–6 are complete: `tokens <file>` prints one token per line as
+Milestones 0–7 are complete: `tokens <file>` prints one token per line as
 `line:column kind text`, covering identifiers, keywords, operators, punctuation,
 numeric literals (including `0h` hex floats), interpreted, raw, and
 triple-quoted strings, and rune literals. Line comments and nested block comments
@@ -19,8 +19,9 @@ one line break. `symbols <file-or-dir>` lists top-level declarations as
 `file:line:column<TAB>kind<TAB>name`, including packages, imports, procedures,
 structs, unions, enums, bit sets, types, constants, and variables. Directories
 are walked recursively with two arenas (long-lived index, per-file scratch) and
-counters go to stderr. `--json` and stable output ordering are still planned.
-See [`GUIDE.md`](GUIDE.md) for the plan.
+counters go to stderr. Text and `--json` output are sorted by file, line, name,
+then column; `--json` emits the envelope from
+[`GUIDE.md` §6.3](GUIDE.md) with enum names (`"Procedure"`, not a number).
 
 ## What it does
 
@@ -28,9 +29,10 @@ Today the CLI validates a command, prints usage, dumps the token stream for
 `tokens`, and indexes top-level declarations for `symbols`. As the milestones
 land it will:
 
-- `symbols <file-or-dir>` — list declarations (packages, imports, procedures,
-  structs, unions, enums, bit sets, types, constants, variables) with file, line,
-  and column, walking directories recursively. `--json` (M7) is planned.
+- `symbols <file-or-dir> [--json]` — list declarations (packages, imports,
+  procedures, structs, unions, enums, bit sets, types, constants, variables) with
+  file, line, and column, walking directories recursively. `--json` prints the
+  `GUIDE.md` §6.3 envelope.
 - `tokens <file>` — dump the lexer's token stream, one token per line.
 - Serve the same answers over JSON-RPC for editor integration (later).
 
@@ -50,6 +52,9 @@ cd odin-source-indexer
 make build
 ./out/debug/odin-source-indexer help
 
+# JSON output is stable and pipeable
+./out/debug/odin-source-indexer symbols src --json | python3 -m json.tool
+
 # or build and run in one step
 make run
 ```
@@ -67,7 +72,7 @@ optimised binary in `out/release/`.
 
 | Command | Purpose |
 | --- | --- |
-| `symbols <file-or-dir>` | List declarations as `file:line:column kind name` (`--json` planned) |
+| `symbols <file-or-dir> [--json]` | List declarations as `file:line:column kind name` or the §6.3 JSON envelope |
 | `tokens <file>` | Dump the token stream as `line:column kind text` |
 | `help`, `-h`, `--help` | Show usage |
 
@@ -93,8 +98,9 @@ runs `make verify` before every commit.
 
 ```
 src/main.odin               CLI entry point, logging and leak tracking
-src/helpers.odin            command validation and usage
+src/helpers.odin            command validation, argument parsing, and usage
 src/commands.odin           read_source, count_lines, tokens and symbols commands
+src/output.odin             symbols JSON envelope and rendering
 src/lexer/                  token model, cursor, and lexer
 src/index/                  symbols, extraction, directory walk, and arenas
 testdata/                   sample inputs for tests

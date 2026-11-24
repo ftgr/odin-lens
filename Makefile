@@ -14,6 +14,11 @@ RELEASE_BIN := $(OUT)/release/$(BIN_NAME)
 SRC         := src
 FMT_CFG     := odinfmt.json
 
+# The corpus test uses the stdlib that belongs to the active compiler. Override
+# with `make test CORPUS=/path/to/core` when testing another checkout.
+ODIN_ROOT := $(patsubst %/,%,$(shell $(ODIN) root))
+CORPUS    ?= $(ODIN_ROOT)/core
+
 # Every directory under src/ that holds .odin files, for per-package `odin test`
 # and `odin check`. (odin test only runs @(test) procedures in the initial
 # package.)
@@ -38,11 +43,12 @@ RELEASE := -o:speed $(VET) $(STYLE)
 # `true`/`false` here: `1` is a string, and a `when` on a non-constant bool is a
 # compile error in core:testing.
 TEST_DEFINES := -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true \
-                -define:ODIN_TEST_ALWAYS_REPORT_MEMORY=true
+                -define:ODIN_TEST_ALWAYS_REPORT_MEMORY=true \
+                -define:ODIN_CORPUS="$(CORPUS)"
 
 # --- targets ----------------------------------------------------------------
 
-.PHONY: all build release run run-release check test fmt fmt-check verify clean install-hooks
+.PHONY: all build release run run-release check test corpus fmt fmt-check golden verify clean install-hooks
 
 # Artefacts are split by configuration so debug builds never clobber a release
 # binary. Order-only prerequisites: create the directory if missing, but never
@@ -88,9 +94,20 @@ test:
 		$(ODIN) test "$$pkg" $(DEV) $(TEST_DEFINES); \
 	done
 
+# Only the slow stdlib corpus test; useful while iterating on the lexer.
+corpus:
+	$(ODIN) test $(SRC)/lexer $(DEV) $(TEST_DEFINES) \
+		-define:ODIN_TEST_NAMES=lexer.stdlib_corpus_test
+
+# Regenerate the golden outputs, then review `git diff testdata/golden`.
+golden: build
+	./$(DEBUG_BIN) symbols testdata/fixtures/symbols > testdata/golden/symbols.tsv 2>/dev/null
+	./$(DEBUG_BIN) tokens testdata/fixtures/tokens.odin > testdata/golden/tokens.tsv 2>/dev/null
+
 # Rewrite sources in place. Run before committing.
 fmt:
 	$(ODINFMT) -path:$(SRC) -w -config:$(FMT_CFG)
+	$(ODINFMT) -path:testdata -w -config:$(FMT_CFG)
 
 # Fail if anything is not formatted. odinfmt has no --check, so compare output.
 fmt-check:

@@ -9,7 +9,7 @@ public one milestone at a time.
 
 ## Status
 
-Milestones 0–7 are complete: `tokens <file>` prints one token per line as
+Milestones 0–8 are complete: `tokens <file>` prints one token per line as
 `line:column kind text`, covering identifiers, keywords, operators, punctuation,
 numeric literals (including `0h` hex floats), interpreted, raw, and
 triple-quoted strings, and rune literals. Line comments and nested block comments
@@ -21,7 +21,9 @@ structs, unions, enums, bit sets, types, constants, and variables. Directories
 are walked recursively with two arenas (long-lived index, per-file scratch) and
 counters go to stderr. Text and `--json` output are sorted by file, line, name,
 then column; `--json` emits the envelope from
-[`GUIDE.md` §6.3](GUIDE.md) with enum names (`"Procedure"`, not a number).
+[`GUIDE.md` §6.3](GUIDE.md) with enum names (`"Procedure"`, not a number). The
+test suite includes golden symbols/token files, a token-kind coverage check, and
+a corpus test that tokenizes the whole standard library.
 
 ## What it does
 
@@ -76,15 +78,27 @@ optimised binary in `out/release/`.
 | `tokens <file>` | Dump the token stream as `line:column kind text` |
 | `help`, `-h`, `--help` | Show usage |
 
+## Known limitations
+
+- File tags such as `#+build linux` are not recognized as a single `FileTag`
+  token; they currently lex as `#`, `+`, and an identifier. The token kind is
+  reserved for a later milestone.
+
 ## Development
 
 ```sh
 make check    # type-check with vet + strict style (fast inner loop)
-make test     # one `odin test` run per package
-make fmt      # format sources in place (odinfmt.json)
+make test     # one `odin test` run per package, including the stdlib corpus
+make corpus   # only the stdlib corpus test
+make fmt      # format src/ and testdata/ in place (odinfmt.json)
+make golden   # regenerate testdata/golden, then review the diff
 make verify   # fmt-check + check + tests; the pre-commit gate
 make clean    # remove out/ and .cache/
 ```
+
+The corpus test tokenizes the standard library that belongs to the active
+compiler (`$(odin root)/core`). Point it elsewhere with
+`make test CORPUS=/path/to/core`.
 
 Builds are strict: warnings are errors, unused imports/variables fail, tabs and
 `strict-style` are enforced. Tests fail on leaked memory
@@ -100,10 +114,11 @@ runs `make verify` before every commit.
 src/main.odin               CLI entry point, logging and leak tracking
 src/helpers.odin            command validation, argument parsing, and usage
 src/commands.odin           read_source, count_lines, tokens and symbols commands
-src/output.odin             symbols JSON envelope and rendering
+src/output.odin             text and JSON rendering for both commands
 src/lexer/                  token model, cursor, and lexer
 src/index/                  symbols, extraction, directory walk, and arenas
-testdata/                   sample inputs for tests
+testdata/fixtures/          golden-test inputs (formatted, not compiled)
+testdata/golden/            expected symbols and token output
 tools/fmt-check.sh          format drift check (odinfmt has no --check)
 GUIDE.md                    milestones M0–M12 and design notes
 ```

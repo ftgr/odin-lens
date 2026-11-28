@@ -10,6 +10,7 @@ import "core:os"
 usage :: proc(out: ^os.File) {
 	fmt.fprintln(out, "symbols <file-or-dir> [--json]")
 	fmt.fprintln(out, "tokens <file>")
+	fmt.fprintln(out, "serve")
 	fmt.fprintln(out, "help, -h, --help")
 }
 
@@ -52,6 +53,8 @@ validate_command :: proc(command: []string, allocator: mem.Allocator) -> int {
 		return run_symbols(command, allocator)
 	case "tokens":
 		return run_tokens(command, allocator)
+	case "serve":
+		return run_serve(command, allocator)
 	}
 
 	log.errorf("unknown command: %s", command[1])

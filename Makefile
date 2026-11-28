@@ -49,7 +49,7 @@ TEST_DEFINES := -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true \
 # --- targets ----------------------------------------------------------------
 
 .PHONY: all build release run run-release check test corpus fmt fmt-check \
-        golden verify clean install-hooks differential-setup differential differential-unit
+        golden verify clean install-hooks differential-setup differential differential-unit rpc-test
 
 # Artefacts are split by configuration so debug builds never clobber a release
 # binary. Order-only prerequisites: create the directory if missing, but never
@@ -118,6 +118,10 @@ differential: build
 differential-unit:
 	@test -x .venv/bin/python || (echo "run make differential-setup" >&2; exit 1)
 	.venv/bin/python -m pytest tests/differential -m "not slow"
+
+rpc-test: build
+	@test -x .venv/bin/python || (echo "run make differential-setup" >&2; exit 1)
+	.venv/bin/python -m pytest tests/rpc
 
 # Rewrite sources in place. Run before committing.
 fmt:

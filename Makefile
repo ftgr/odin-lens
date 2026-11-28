@@ -48,7 +48,8 @@ TEST_DEFINES := -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true \
 
 # --- targets ----------------------------------------------------------------
 
-.PHONY: all build release run run-release check test corpus fmt fmt-check golden verify clean install-hooks
+.PHONY: all build release run run-release check test corpus fmt fmt-check \
+        golden verify clean install-hooks differential-setup differential differential-unit
 
 # Artefacts are split by configuration so debug builds never clobber a release
 # binary. Order-only prerequisites: create the directory if missing, but never
@@ -103,6 +104,20 @@ corpus:
 golden: build
 	./$(DEBUG_BIN) symbols testdata/fixtures/symbols > testdata/golden/symbols.tsv 2>/dev/null
 	./$(DEBUG_BIN) tokens testdata/fixtures/tokens.odin > testdata/golden/tokens.tsv 2>/dev/null
+
+# M9: Python differential harness. The venv is explicit because pytest is the
+# only third-party dependency and should not be installed implicitly.
+differential-setup:
+	python3 -m venv .venv
+	.venv/bin/python -m pip install -r tests/differential/requirements.txt
+
+differential: build
+	@test -x .venv/bin/python || (echo "run make differential-setup" >&2; exit 1)
+	.venv/bin/python -m pytest tests/differential -m slow
+
+differential-unit:
+	@test -x .venv/bin/python || (echo "run make differential-setup" >&2; exit 1)
+	.venv/bin/python -m pytest tests/differential -m "not slow"
 
 # Rewrite sources in place. Run before committing.
 fmt:

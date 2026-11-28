@@ -1,0 +1,28 @@
+# Expected differences between the compiler's view and odin-source-indexer.
+#
+# Every entry must explain itself. Run with --strict-known-issues to fail when
+# an entry no longer matches anything (stale suppressions are bugs).
+#
+# [[lexer]]
+# path = "core/example/file.odin"
+# reason = "..."
+#
+# [[symbols_missing]]
+# package = "time"
+# name = "..."
+# reason = "odin doc lists it, symbols does not"
+#
+# [[symbols_extra]]
+# package = "time"
+# name = "..."
+# reason = "symbols lists it, odin doc does not"
+
+[[symbols_missing]]
+package = "rexcode/ir/spirv/tablegen"
+name = "rexcode_spirv"
+reason = "the directory contains two package clauses; odin doc reports both names"
+
+[[symbols_extra]]
+package = "rexcode/ir/spirv/tablegen"
+name = "rexcode_spirv_tablegen"
+reason = "the directory contains two package clauses; odin doc reports one package"

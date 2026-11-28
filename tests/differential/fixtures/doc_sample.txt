@@ -1,0 +1,24 @@
+package demo
+	A tiny package used by the parser unit tests.
+
+	constants
+		Answer :: 42
+			The answer.
+
+	variables
+		name: string
+		counter := 0
+
+	procedures
+		add :: proc(a, b: int) -> int {...} /* demo:add.odin!1 */
+		add :: proc(a: f64, b: f64) -> f64 {...} /* demo:add.odin!2 */
+			Overloaded procedure.
+
+	types
+		Thing :: struct {field: int}
+		Flag :: enum {On, Off}
+
+	fullpath:
+		/tmp/demo
+	files:
+		add.odin

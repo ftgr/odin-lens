@@ -88,6 +88,18 @@ extract_file :: proc(
 				) or_return
 			}
 		case .Ident:
+			if tok.text == "_" {
+				continue
+			}
+			if !is_declaration_start(tokens, i) {
+				continue
+			}
+			if handled, multi_err := add_multi_name_declaration(tokens, i, file, idx, allocator);
+			   multi_err != nil {
+				return multi_err
+			} else if handled {
+				continue
+			}
 			if kind, position, ok := identifier_declaration(tokens, i); ok {
 				index_add(
 					idx,
@@ -102,6 +114,72 @@ extract_file :: proc(
 		}
 	}
 	return nil
+}
+
+// is_declaration_start reports whether the identifier at i can begin a
+// declaration. Line-leading identifiers do; identifiers after a same-line
+// attribute (`@(private) name := ...`) do too. This rejects types and values
+// that follow a colon in a typed declaration, such as the `Duration` in
+// `timeout: time.Duration: -1`.
+is_declaration_start :: proc(tokens: []lexer.Token, i: int) -> bool {
+	if i == 0 || tokens[i - 1].line < tokens[i].line || tokens[i - 1].kind == .Semicolon {
+		return true
+	}
+	for j := i - 1; j >= 0 && tokens[j].line == tokens[i].line; j -= 1 {
+		if tokens[j].kind == .At {
+			return true
+		}
+	}
+	return false
+}
+
+// add_multi_name_declaration handles `a, b: T` and `a, b :: value`, where the
+// first name is at i. It returns handled=true when it recognized the
+// declaration, including when every name was `_`.
+add_multi_name_declaration :: proc(
+	tokens: []lexer.Token,
+	i: int,
+	file: string,
+	idx: ^Index,
+	allocator: mem.Allocator,
+) -> (
+	handled: bool,
+	err: mem.Allocator_Error,
+) {
+	j := i
+	for j < len(tokens) && tokens[j].kind == .Ident {
+		j += 1
+		if j < len(tokens) && tokens[j].kind == .Comma {
+			j += 1
+			continue
+		}
+		break
+	}
+	// A single name is left to identifier_declaration.
+	if j <= i + 1 || j >= len(tokens) || tokens[j].kind != .Colon {
+		return false, nil
+	}
+
+	kind := Symbol_Kind.Variable
+	if j + 1 < len(tokens) && tokens[j + 1].kind == .Colon {
+		if j + 2 >= len(tokens) {
+			return true, nil
+		}
+		classified, ok := classify_declaration(tokens, j + 2)
+		if !ok {
+			return true, nil
+		}
+		kind = classified
+	}
+
+	for k := i; k < j; k += 2 {
+		name := tokens[k]
+		if name.text == "_" {
+			continue
+		}
+		index_add(idx, name.text, kind, file, name.line, name.column, allocator) or_return
+	}
+	return true, nil
 }
 
 // import_declaration reads the name and position of an import starting at the
@@ -153,8 +231,9 @@ import_path_name :: proc(quoted_path: string) -> string {
 }
 
 // identifier_declaration classifies a possible declaration that starts with an
-// identifier. It recognizes "name :: <declaration>" and "name : <Type>", and
-// deliberately rejects ":=" so assignments are not reported as variables.
+// identifier. It recognizes "name :: <declaration>", "name : <Type>", and
+// "name := <value>". The scan only reaches here at brace depth 0, where a
+// short declaration cannot be an assignment.
 identifier_declaration :: proc(
 	tokens: []lexer.Token,
 	i: int,
@@ -176,10 +255,7 @@ identifier_declaration :: proc(
 		return
 	}
 
-	// A single colon is a variable, except for the ":=" assignment operator.
-	if tokens[i + 2].kind == .Eq {
-		return
-	}
+	// A single colon or ":=" at package scope declares a variable.
 	return .Variable, position, true
 }
 
@@ -187,7 +263,21 @@ identifier_declaration :: proc(
 // unrecognized is a Constant, matching the M5 heuristic: "<ident> :: anything
 // else".
 classify_declaration :: proc(tokens: []lexer.Token, i: int) -> (kind: Symbol_Kind, ok: bool) {
-	#partial switch tokens[i].kind {
+	// Procedure attributes such as `#force_inline` sit between "::" and the
+	// keyword. Skip `#` + identifier pairs so they do not hide the real form.
+	j := i
+	for j < len(tokens) && tokens[j].kind == .Hash {
+		if j + 1 < len(tokens) && tokens[j + 1].kind == .Ident {
+			j += 2
+		} else {
+			j += 1
+		}
+	}
+	if j >= len(tokens) {
+		return .Constant, false
+	}
+
+	#partial switch tokens[j].kind {
 	case .proc_:
 		return .Procedure, true
 	case .struct_:
@@ -202,9 +292,9 @@ classify_declaration :: proc(tokens: []lexer.Token, i: int) -> (kind: Symbol_Kin
 		return .Type, true
 	case .OpenBracket:
 		// [dynamic]T is a Type; other bracket forms stay Constants in v1.
-		if i + 2 < len(tokens) &&
-		   tokens[i + 1].kind == .dynamic_ &&
-		   tokens[i + 2].kind == .CloseBracket {
+		if j + 2 < len(tokens) &&
+		   tokens[j + 1].kind == .dynamic_ &&
+		   tokens[j + 2].kind == .CloseBracket {
 			return .Type, true
 		}
 		return .Constant, true

@@ -27,6 +27,8 @@ List :: [dynamic]int
 Pointer :: ^int
 Answer :: 42
 name: string
+counter := 0
+fast_add :: #force_inline proc(a: int) -> int {return a}
 
 foreign import foreign_lib "lib"
 

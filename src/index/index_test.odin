@@ -83,6 +83,10 @@ Pointer :: ^int
 Maybe :: ?int
 Answer :: 42
 name: string
+counter := 0
+fast_add :: #force_inline proc(a: int) -> int {
+	return a
+}
 
 foreign import foreign_lib "lib"
 
@@ -113,6 +117,8 @@ add :: proc(a: int, b: int) -> (sum: int) {
 		{.Type, "Maybe"},
 		{.Constant, "Answer"},
 		{.Variable, "name"},
+		{.Variable, "counter"},
+		{.Procedure, "fast_add"},
 		{.Import, "foreign_lib"},
 		{.Procedure, "add"},
 	}
@@ -217,9 +223,89 @@ callback: proc(x: int) -> int
 
 	want := []Expected_Symbol {
 		{.Package, "vars"},
+		{.Variable, "a"},
 		{.Variable, "b"},
 		{.Constant, "c"},
 		{.Variable, "callback"},
+	}
+	expect_symbols(t, &idx, want)
+}
+
+@(test)
+multi_name_declarations_test :: proc(t: ^testing.T) {
+	src := `package multi
+
+a, b: int
+c, d := 1, 2
+e, f :: 1, 2
+_, _, _ :: intrinsics, strconv, math
+`
+	idx, ok := extract_source(t, src)
+	if !ok {
+		return
+	}
+	defer index_destroy(&idx, context.allocator)
+
+	want := []Expected_Symbol {
+		{.Package, "multi"},
+		{.Variable, "a"},
+		{.Variable, "b"},
+		{.Variable, "c"},
+		{.Variable, "d"},
+		{.Constant, "e"},
+		{.Constant, "f"},
+	}
+	expect_symbols(t, &idx, want)
+}
+
+@(test)
+semicolon_declarations_test :: proc(t: ^testing.T) {
+	src := `package semi
+
+A :: 1; B :: 2
+C, D: int; E := 3
+_ :: runtime
+`
+	idx, ok := extract_source(t, src)
+	if !ok {
+		return
+	}
+	defer index_destroy(&idx, context.allocator)
+
+	want := []Expected_Symbol {
+		{.Package, "semi"},
+		{.Constant, "A"},
+		{.Constant, "B"},
+		{.Variable, "C"},
+		{.Variable, "D"},
+		{.Variable, "E"},
+	}
+	expect_symbols(t, &idx, want)
+}
+
+@(test)
+typed_variable_tail_test :: proc(t: ^testing.T) {
+	// The type after a variable's colon must not be mistaken for another
+	// declaration, and a same-line attribute must not hide the real name.
+	src := `package typed
+
+NO_TIMEOUT: time.Duration: -1
+_MM_HINT_T0 : i32 : 3
+@(private) hidden := 1
+@private PRIME :: 2
+`
+	idx, ok := extract_source(t, src)
+	if !ok {
+		return
+	}
+	defer index_destroy(&idx, context.allocator)
+
+	want := []Expected_Symbol {
+		{.Package, "typed"},
+		{.Variable, "NO_TIMEOUT"},
+		{.Variable, "_MM_HINT_T0"},
+		{.Variable, "hidden"},
+		{.Constant, "PRIME"},
 	}
 	expect_symbols(t, &idx, want)
 }

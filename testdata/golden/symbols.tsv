@@ -12,7 +12,9 @@ testdata/fixtures/symbols/a.odin:26:1	Type	List
 testdata/fixtures/symbols/a.odin:27:1	Type	Pointer
 testdata/fixtures/symbols/a.odin:28:1	Constant	Answer
 testdata/fixtures/symbols/a.odin:29:1	Variable	name
-testdata/fixtures/symbols/a.odin:31:16	Import	foreign_lib
-testdata/fixtures/symbols/a.odin:34:1	Procedure	add
+testdata/fixtures/symbols/a.odin:30:1	Variable	counter
+testdata/fixtures/symbols/a.odin:31:1	Procedure	fast_add
+testdata/fixtures/symbols/a.odin:33:16	Import	foreign_lib
+testdata/fixtures/symbols/a.odin:36:1	Procedure	add
 testdata/fixtures/symbols/b.odin:1:9	Package	fixtures
 testdata/fixtures/symbols/b.odin:4:1	Struct	Another

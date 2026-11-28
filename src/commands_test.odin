@@ -285,3 +285,13 @@ run_symbols_json_flag_test :: proc(t: ^testing.T) {
 	)
 	testing.expect_value(t, bad_code, 2)
 }
+
+@(test)
+run_serve_rejects_arguments :: proc(t: ^testing.T) {
+	old_logger := context.logger
+	context.logger = log.nil_logger()
+	defer context.logger = old_logger
+
+	code := run_serve([]string{"odin-source-indexer", "serve", "extra"}, context.allocator)
+	testing.expect_value(t, code, 2)
+}

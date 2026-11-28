@@ -9,7 +9,7 @@ public one milestone at a time.
 
 ## Status
 
-Milestones 0–8 are complete: `tokens <file>` prints one token per line as
+Milestones 0–9 are complete: `tokens <file>` prints one token per line as
 `line:column kind text`, covering identifiers, keywords, operators, punctuation,
 numeric literals (including `0h` hex floats), interpreted, raw, and
 triple-quoted strings, and rune literals. Line comments and nested block comments
@@ -22,14 +22,14 @@ are walked recursively with two arenas (long-lived index, per-file scratch) and
 counters go to stderr. Text and `--json` output are sorted by file, line, name,
 then column; `--json` emits the envelope from
 [`GUIDE.md` §6.3](GUIDE.md) with enum names (`"Procedure"`, not a number). The
-test suite includes golden symbols/token files, a token-kind coverage check, and
-a corpus test that tokenizes the whole standard library.
+test suite includes golden symbols/token files, a token-kind coverage check, a
+corpus test that tokenizes the whole standard library, and a Python differential
+harness that checks the lexer and symbol names against the Odin compiler.
 
 ## What it does
 
 Today the CLI validates a command, prints usage, dumps the token stream for
-`tokens`, and indexes top-level declarations for `symbols`. As the milestones
-land it will:
+`tokens`, and indexes top-level declarations for `symbols`. It provides:
 
 - `symbols <file-or-dir> [--json]` — list declarations (packages, imports,
   procedures, structs, unions, enums, bit sets, types, constants, variables) with
@@ -68,6 +68,7 @@ optimised binary in `out/release/`.
 
 - [Odin](https://odin-lang.org/docs/install/) `dev-2026-10` or newer, on `PATH`
 - `odinfmt` (only needed for `make fmt` and `make verify`)
+- Python 3.11+ and pytest (only needed for the differential harness)
 - GNU make, on Linux
 
 ## Commands
@@ -83,6 +84,13 @@ optimised binary in `out/release/`.
 - File tags such as `#+build linux` are not recognized as a single `FileTag`
   token; they currently lex as `#`, `+`, and an identifier. The token kind is
   reserved for a later milestone.
+- Symbol extraction is deliberately depth-0 only, so declarations inside a
+  top-level `when` block are not indexed. The differential harness reports these
+  separately as expected `nested` misses.
+- `odin doc` omits `@(private)` declarations and aliases such as
+  `alias :: other_name`; the harness counts those as expected differences rather
+  than failures. Kind classification remains a heuristic, so the M9 pass/fail
+  contract compares declaration names, not kinds.
 
 ## Development
 
@@ -93,12 +101,36 @@ make corpus   # only the stdlib corpus test
 make fmt      # format src/ and testdata/ in place (odinfmt.json)
 make golden   # regenerate testdata/golden, then review the diff
 make verify   # fmt-check + check + tests; the pre-commit gate
+make differential-setup  # create .venv and install pytest
+make differential        # compiler oracle, lexer + symbol names (slow)
+make differential-unit   # harness parsers only (no compiler)
 make clean    # remove out/ and .cache/
 ```
 
 The corpus test tokenizes the standard library that belongs to the active
 compiler (`$(odin root)/core`). Point it elsewhere with
 `make test CORPUS=/path/to/core`.
+
+## Differential harness
+
+`make differential` runs the Python suite in `tests/differential/`. It uses the
+Odin compiler as the oracle:
+
+- **Lexer:** every file in a compiler-accepted package, plus 200 generated
+  snippets, must tokenize with zero lexer errors.
+- **Symbols:** declaration names from `odin doc` are compared with
+  `symbols --json`, restricted to files the compiler actually compiled for the
+  current target.
+- Results are cached in `.cache/differential/` by file content, compiler version,
+  and flags. Delete the directory or pass `--refresh-cache` to force a rerun.
+- Per-run options: `--packages time,strings`, `--snippets N`, `--seed N`,
+  `--jobs N`, `--max-failures N`, `--strict-known-issues`.
+
+Rejected packages (examples, deprecated packages, deliberate `#panic`s) are
+reported as skipped, not as failures. Remaining explained differences live in
+`tests/differential/known_issues.toml`; `--strict-known-issues` fails if an entry
+goes stale. The differential suite is separate from `make verify` because it
+needs the venv and is slower than the Odin-only gate.
 
 Builds are strict: warnings are errors, unused imports/variables fail, tabs and
 `strict-style` are enforced. Tests fail on leaked memory
@@ -119,6 +151,7 @@ src/lexer/                  token model, cursor, and lexer
 src/index/                  symbols, extraction, directory walk, and arenas
 testdata/fixtures/          golden-test inputs (formatted, not compiled)
 testdata/golden/            expected symbols and token output
+tests/differential/         Python compiler-oracle harness (M9)
 tools/fmt-check.sh          format drift check (odinfmt has no --check)
 GUIDE.md                    milestones M0–M12 and design notes
 ```

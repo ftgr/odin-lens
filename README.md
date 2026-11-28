@@ -9,7 +9,7 @@ public one milestone at a time.
 
 ## Status
 
-Milestones 0–9 are complete: `tokens <file>` prints one token per line as
+Milestones 0–10 are complete: `tokens <file>` prints one token per line as
 `line:column kind text`, covering identifiers, keywords, operators, punctuation,
 numeric literals (including `0h` hex floats), interpreted, raw, and
 triple-quoted strings, and rune literals. Line comments and nested block comments
@@ -25,6 +25,7 @@ then column; `--json` emits the envelope from
 test suite includes golden symbols/token files, a token-kind coverage check, a
 corpus test that tokenizes the whole standard library, and a Python differential
 harness that checks the lexer and symbol names against the Odin compiler.
+`serve` exposes the same index over JSON-RPC on stdin/stdout.
 
 ## What it does
 
@@ -36,7 +37,7 @@ Today the CLI validates a command, prints usage, dumps the token stream for
   file, line, and column, walking directories recursively. `--json` prints the
   `GUIDE.md` §6.3 envelope.
 - `tokens <file>` — dump the lexer's token stream, one token per line.
-- Serve the same answers over JSON-RPC for editor integration (later).
+- `serve` — JSON-RPC over stdin/stdout for editor integration.
 
 Contract: stdout is data only (safe to pipe) and diagnostics go to stderr.
 Exit `0` means the requested output is complete, `1` means the input could not be
@@ -77,6 +78,7 @@ optimised binary in `out/release/`.
 | --- | --- |
 | `symbols <file-or-dir> [--json]` | List declarations as `file:line:column kind name` or the §6.3 JSON envelope |
 | `tokens <file>` | Dump the token stream as `line:column kind text` |
+| `serve` | JSON-RPC server over stdin/stdout (see below) |
 | `help`, `-h`, `--help` | Show usage |
 
 ## Known limitations
@@ -104,6 +106,7 @@ make verify   # fmt-check + check + tests; the pre-commit gate
 make differential-setup  # create .venv and install pytest
 make differential        # compiler oracle, lexer + symbol names (slow)
 make differential-unit   # harness parsers only (no compiler)
+make rpc-test            # Python JSON-RPC round-trip tests (slow)
 make clean    # remove out/ and .cache/
 ```
 
@@ -132,6 +135,29 @@ reported as skipped, not as failures. Remaining explained differences live in
 goes stale. The differential suite is separate from `make verify` because it
 needs the venv and is slower than the Odin-only gate.
 
+## JSON-RPC server
+
+`./out/debug/odin-source-indexer serve` speaks JSON-RPC 2.0 over stdin/stdout
+using `Content-Length` framing. stdout contains protocol bytes only; all logs go
+to stderr.
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `initialize` | `{"root": string}` | `{"ok": bool, "version": string}` |
+| `index` | `{}` | `{"file_count": int, "symbol_count": int}` |
+| `symbols` | `{}` | array of symbol records |
+| `definition` | `{"name": string}` | first matching symbol or `null` |
+| `shutdown` | `{}` | `{}` and exit |
+
+`index` runs on a worker thread and returns when complete; the reader keeps
+answering requests meanwhile. Reindex failures leave the previous index usable.
+Notifications (no `id`) are ignored, malformed requests receive an error object
+and the server stays alive, and unknown methods return `-32601`.
+
+`tests/rpc/client.py` is a small framing client used by `make rpc-test`. The
+server is v1: one stdio connection, no batch requests, and `shutdown` waits for
+an in-flight index to finish.
+
 Builds are strict: warnings are errors, unused imports/variables fail, tabs and
 `strict-style` are enforced. Tests fail on leaked memory
 (`ODIN_TEST_FAIL_ON_BAD_MEMORY`), so allocations must be paired with the right
@@ -147,11 +173,14 @@ src/main.odin               CLI entry point, logging and leak tracking
 src/helpers.odin            command validation, argument parsing, and usage
 src/commands.odin           read_source, count_lines, tokens and symbols commands
 src/output.odin             text and JSON rendering for both commands
+src/serve.odin              `serve` CLI boundary
 src/lexer/                  token model, cursor, and lexer
 src/index/                  symbols, extraction, directory walk, and arenas
+src/rpc/                    framing, protocol, dispatch, and index worker
 testdata/fixtures/          golden-test inputs (formatted, not compiled)
 testdata/golden/            expected symbols and token output
 tests/differential/         Python compiler-oracle harness (M9)
+tests/rpc/                  Python JSON-RPC client and tests (M10)
 tools/fmt-check.sh          format drift check (odinfmt has no --check)
 GUIDE.md                    milestones M0–M12 and design notes
 ```

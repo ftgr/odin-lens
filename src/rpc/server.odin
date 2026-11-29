@@ -28,24 +28,30 @@ Index_Result :: struct {
 }
 
 Index_Job :: struct {
-	server:  ^Server,
-	id_json: string,
+	server:        ^Server,
+	id_json:       string,
+	signature:     u64,
+	has_signature: bool,
 }
 
 Server :: struct {
-	writer:      io.Writer,
-	write_lock:  sync.Mutex,
-	state_lock:  sync.Mutex,
-	allocator:   mem.Allocator,
-	root:        string,
-	idx:         index.Index,
-	arenas:      index.Index_Arenas,
-	stats:       index.Walk_Stats,
-	initialized: bool,
-	indexed:     bool,
-	indexing:    bool,
-	stopping:    bool,
-	worker:      ^thread.Thread,
+	writer:          io.Writer,
+	write_lock:      sync.Mutex,
+	state_lock:      sync.Mutex,
+	allocator:       mem.Allocator,
+	root:            string,
+	idx:             index.Index,
+	arenas:          index.Index_Arenas,
+	stats:           index.Walk_Stats,
+	initialized:     bool,
+	indexed:         bool,
+	indexing:        bool,
+	stopping:        bool,
+	signature:       u64,
+	signature_valid: bool,
+	worker:          ^thread.Thread,
+	logger:          log.Logger,
+	logger_owned:    bool,
 }
 
 serve :: proc(reader: io.Reader, writer: io.Writer, allocator: mem.Allocator) -> Serve_Error {
@@ -56,7 +62,13 @@ serve :: proc(reader: io.Reader, writer: io.Writer, allocator: mem.Allocator) ->
 	if server_init_err != nil {
 		return server_init_err
 	}
+	server.logger = log.create_file_logger(os.stderr)
+	server.logger_owned = true
 	defer server_destroy(&server)
+
+	old_logger := context.logger
+	context.logger = server.logger
+	defer context.logger = old_logger
 
 	for {
 		body, ok, frame_err := read_frame(reader, context.temp_allocator)
@@ -159,6 +171,9 @@ server_destroy :: proc(server: ^Server) {
 	index.index_destroy(&server.idx, index_allocator)
 	index.index_arenas_destroy(&server.arenas)
 	delete(server.root, server.allocator)
+	if server.logger_owned {
+		log.destroy_file_logger(server.logger)
+	}
 	server^ = {}
 }
 
@@ -276,6 +291,8 @@ handle_initialize :: proc(server: ^Server, request: Request, id_json: string) ->
 	server.initialized = true
 	server.indexed = false
 	server.stats = {}
+	server.signature = 0
+	server.signature_valid = false
 	state_unlock(server)
 
 	index.index_destroy(&old_idx, index.index_arenas_index_allocator(&old_arenas))
@@ -314,6 +331,32 @@ handle_index :: proc(
 		state_unlock(server)
 		return true, send_error(server, id_json, BUSY, "indexing is in progress")
 	}
+	state_unlock(server)
+
+	// Fast path: if no .odin path, size, or mtime changed, the old index is
+	// still valid. This is the common editor case (index request with no edits).
+	// The signature is also saved after the first successful index.
+	signature: u64
+	has_signature := false
+	sig, _, sig_err := file_tree_signature(server.root, context.temp_allocator)
+	if sig_err == nil {
+		has_signature = true
+		signature = sig
+	} else {
+		log.warnf("rpc: signature: %v", sig_err)
+	}
+	if has_signature && server.indexed && server.signature_valid && signature == server.signature {
+		result, marshal_err := marshal_json(
+			Index_Result{file_count = server.stats.files, symbol_count = server.stats.symbols},
+			context.temp_allocator,
+		)
+		if marshal_err != nil {
+			return true, mem.Allocator_Error.Out_Of_Memory
+		}
+		return true, send_result(server, id_json, result)
+	}
+
+	state_lock(server)
 	if server.worker != nil {
 		thread.join(server.worker)
 		thread.destroy(server.worker)
@@ -326,6 +369,8 @@ handle_index :: proc(
 		return true, job_err
 	}
 	job.server = server
+	job.signature = signature
+	job.has_signature = has_signature
 	job.id_json, job_err = strings.clone(id_json, server.allocator)
 	if job_err != nil {
 		free(job, server.allocator)
@@ -352,10 +397,11 @@ index_worker :: proc(thread_ptr: ^thread.Thread) {
 	job := (^Index_Job)(thread_ptr.data)
 	server := job.server
 
-	// Worker threads start with their own context. Without this, the default
-	// logger can write info/debug to stdout and corrupt the protocol stream.
-	context.logger = log.create_file_logger(os.stderr)
-	defer log.destroy_file_logger(context.logger)
+	// Worker threads start with their own context. Point it at the server's
+	// stderr logger; the default logger can write info/debug to stdout and
+	// corrupt the protocol. The logger is owned by the server and outlives this
+	// thread, so it must not be destroyed here.
+	context.logger = server.logger
 
 	stats, reindex_err := reindex(server)
 	should_send := true
@@ -373,6 +419,12 @@ index_worker :: proc(thread_ptr: ^thread.Thread) {
 				fmt.tprintf("index failed: %v", reindex_err),
 			)
 		} else {
+			if job.has_signature {
+				state_lock(server)
+				server.signature = job.signature
+				server.signature_valid = true
+				state_unlock(server)
+			}
 			result, marshal_err := marshal_json(
 				Index_Result{file_count = stats.files, symbol_count = stats.symbols},
 				context.temp_allocator,

@@ -106,3 +106,21 @@ def test_invalid_json_params(server) -> None:
     response = client.request("definition", {"name": 42})
     assert response["error"]["code"] == -32602
     assert client.shutdown() == 0
+
+
+def test_incremental_reindex(server) -> None:
+    client, package = server
+    client.request("initialize", {"root": str(package)})
+    first = client.request("index", {})["result"]
+    second = client.request("index", {})["result"]
+    assert second == first
+
+    source = package / "a.odin"
+    source.write_text(
+        source.read_text(encoding="utf-8") + "\nextra :: 1\n",
+        encoding="utf-8",
+    )
+    third = client.request("index", {})["result"]
+    assert third["file_count"] == 1
+    assert third["symbol_count"] == first["symbol_count"] + 1
+    assert client.shutdown() == 0

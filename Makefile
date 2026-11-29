@@ -11,6 +11,7 @@ OUT         := out
 BIN_NAME    := odin-source-indexer
 DEBUG_BIN   := $(OUT)/debug/$(BIN_NAME)
 RELEASE_BIN := $(OUT)/release/$(BIN_NAME)
+BENCH_BIN   := $(OUT)/bench
 SRC         := src
 FMT_CFG     := odinfmt.json
 
@@ -49,11 +50,15 @@ TEST_DEFINES := -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true \
 # --- targets ----------------------------------------------------------------
 
 .PHONY: all build release run run-release check test corpus fmt fmt-check \
-        golden verify clean install-hooks differential-setup differential differential-unit rpc-test
+        golden verify clean install-hooks differential-setup differential differential-unit rpc-test \
+        bench-build bench
 
 # Artefacts are split by configuration so debug builds never clobber a release
 # binary. Order-only prerequisites: create the directory if missing, but never
 # rebuild just because the directory's timestamp changed.
+$(OUT):
+	mkdir -p $@
+
 $(OUT)/debug:
 	mkdir -p $@
 
@@ -75,6 +80,12 @@ run: build
 
 run-release: release
 	./$(RELEASE_BIN)
+
+bench-build: | $(OUT)
+	$(ODIN) build tools/bench -out:$(BENCH_BIN) $(RELEASE)
+
+bench: release bench-build
+	./tools/bench.sh
 
 # Type-check only: the fast inner loop. No binary is produced. `odin check src`
 # covers the initial package only, so library packages are checked separately
@@ -127,6 +138,7 @@ rpc-test: build
 fmt:
 	$(ODINFMT) -path:$(SRC) -w -config:$(FMT_CFG)
 	$(ODINFMT) -path:testdata -w -config:$(FMT_CFG)
+	$(ODINFMT) -path:tools -w -config:$(FMT_CFG)
 
 # Fail if anything is not formatted. odinfmt has no --check, so compare output.
 fmt-check:

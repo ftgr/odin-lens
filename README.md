@@ -9,7 +9,7 @@ public one milestone at a time.
 
 ## Status
 
-Milestones 0–10 are complete: `tokens <file>` prints one token per line as
+Milestones 0–11 are complete: `tokens <file>` prints one token per line as
 `line:column kind text`, covering identifiers, keywords, operators, punctuation,
 numeric literals (including `0h` hex floats), interpreted, raw, and
 triple-quoted strings, and rune literals. Line comments and nested block comments
@@ -25,7 +25,9 @@ then column; `--json` emits the envelope from
 test suite includes golden symbols/token files, a token-kind coverage check, a
 corpus test that tokenizes the whole standard library, and a Python differential
 harness that checks the lexer and symbol names against the Odin compiler.
-`serve` exposes the same index over JSON-RPC on stdin/stdout.
+`serve` exposes the same index over JSON-RPC on stdin/stdout, with a no-op
+fast path for repeated index requests. See [`BENCHMARKS.md`](BENCHMARKS.md) for
+the measured performance work.
 
 ## What it does
 
@@ -100,13 +102,14 @@ optimised binary in `out/release/`.
 make check    # type-check with vet + strict style (fast inner loop)
 make test     # one `odin test` run per package, including the stdlib corpus
 make corpus   # only the stdlib corpus test
-make fmt      # format src/ and testdata/ in place (odinfmt.json)
+make fmt      # format src/, testdata/, and tools/ in place
 make golden   # regenerate testdata/golden, then review the diff
 make verify   # fmt-check + check + tests; the pre-commit gate
 make differential-setup  # create .venv and install pytest
 make differential        # compiler oracle, lexer + symbol names (slow)
 make differential-unit   # harness parsers only (no compiler)
 make rpc-test            # Python JSON-RPC round-trip tests (slow)
+make bench               # release benchmark over the stdlib corpus
 make clean    # remove out/ and .cache/
 ```
 
@@ -135,6 +138,13 @@ reported as skipped, not as failures. Remaining explained differences live in
 goes stale. The differential suite is separate from `make verify` because it
 needs the venv and is slower than the Odin-only gate.
 
+## Performance
+
+M11 added a release benchmark harness (`tools/bench/`, `make bench`), streaming
+token output, faster keyword/operator dispatch, and an RPC no-op reindex fast
+path. The before/after numbers and the rejected parallel/chunking experiments are
+in [`BENCHMARKS.md`](BENCHMARKS.md).
+
 ## JSON-RPC server
 
 `./out/debug/odin-source-indexer serve` speaks JSON-RPC 2.0 over stdin/stdout
@@ -150,9 +160,11 @@ to stderr.
 | `shutdown` | `{}` | `{}` and exit |
 
 `index` runs on a worker thread and returns when complete; the reader keeps
-answering requests meanwhile. Reindex failures leave the previous index usable.
-Notifications (no `id`) are ignored, malformed requests receive an error object
-and the server stays alive, and unknown methods return `-32601`.
+answering requests meanwhile. A path/size/mtime signature makes a repeated index
+request with no changes return the cached counts without re-reading files.
+Reindex failures leave the previous index usable. Notifications (no `id`) are
+ignored, malformed requests receive an error object and the server stays alive,
+and unknown methods return `-32601`.
 
 `tests/rpc/client.py` is a small framing client used by `make rpc-test`. The
 server is v1: one stdio connection, no batch requests, and `shutdown` waits for
@@ -181,6 +193,8 @@ testdata/fixtures/          golden-test inputs (formatted, not compiled)
 testdata/golden/            expected symbols and token output
 tests/differential/         Python compiler-oracle harness (M9)
 tests/rpc/                  Python JSON-RPC client and tests (M10)
+tools/bench/                release benchmark harness (M11)
+BENCHMARKS.md               measured before/after performance results
 tools/fmt-check.sh          format drift check (odinfmt has no --check)
 GUIDE.md                    milestones M0–M12 and design notes
 ```

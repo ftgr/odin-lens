@@ -262,12 +262,85 @@ Token :: struct {
 }
 
 keyword_kind :: proc(text: string) -> (kind: Token_Kind, ok: bool) {
-	// Iterate only the keyword span, skipping the sentinels and the
-	// operator/literal sections.
-	for k in Token_Kind(int(Token_Kind._KeywordBegin) + 1) ..< Token_Kind._KeywordEnd {
-		if token_strings[k] == text {
-			return k, true
-		}
+	switch text {
+	case "import":
+		return .import_, true
+	case "foreign":
+		return .foreign_, true
+	case "package":
+		return .package_, true
+	case "typeid":
+		return .typeid_, true
+	case "when":
+		return .when_, true
+	case "where":
+		return .where_, true
+	case "if":
+		return .if_, true
+	case "else":
+		return .else_, true
+	case "for":
+		return .for_, true
+	case "switch":
+		return .switch_, true
+	case "in":
+		return .in_, true
+	case "not_in":
+		return .not_in_, true
+	case "do":
+		return .do_, true
+	case "case":
+		return .case_, true
+	case "break":
+		return .break_, true
+	case "continue":
+		return .continue_, true
+	case "fallthrough":
+		return .fallthrough_, true
+	case "defer":
+		return .defer_, true
+	case "return":
+		return .return_, true
+	case "proc":
+		return .proc_, true
+	case "struct":
+		return .struct_, true
+	case "union":
+		return .union_, true
+	case "enum":
+		return .enum_, true
+	case "bit_set":
+		return .bit_set_, true
+	case "bit_field":
+		return .bit_field_, true
+	case "map":
+		return .map_, true
+	case "dynamic":
+		return .dynamic_, true
+	case "auto_cast":
+		return .auto_cast_, true
+	case "cast":
+		return .cast_, true
+	case "transmute":
+		return .transmute_, true
+	case "distinct":
+		return .distinct_, true
+	case "using":
+		return .using_, true
+	case "context":
+		return .context_, true
+	case "or_else":
+		return .or_else_, true
+	case "or_return":
+		return .or_return_, true
+	case "or_break":
+		return .or_break_, true
+	case "or_continue":
+		return .or_continue_, true
+	case "asm":
+		return .asm_, true
+	case "matrix":
+		return .matrix_, true
 	}
 	return .Invalid, false
 }

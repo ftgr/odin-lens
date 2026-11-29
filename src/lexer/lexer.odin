@@ -256,6 +256,28 @@ operator_table := [?]Operator {
 	{"\\", .BackSlash},
 }
 
+// Operator_Bucket indexes operator_table by the first byte, preserving the
+// table's longest-first order inside each bucket. @(init) fills it once; the
+// canonical table remains the source of truth for tests and coverage.
+Operator_Bucket :: struct {
+	indices: [8]u8,
+	count:   u8,
+}
+
+operator_buckets: [256]Operator_Bucket
+
+@(init)
+init_operator_buckets :: proc "contextless" () {
+	for entry, i in operator_table {
+		bucket := &operator_buckets[entry.text[0]]
+		index := int(bucket.count)
+		if index < len(bucket.indices) {
+			bucket.indices[index] = u8(i)
+			bucket.count += 1
+		}
+	}
+}
+
 // scan_operator scans the longest operator that starts at the cursor. Operators
 // are ASCII, so comparing bytes against the table is enough. It consumes the
 // matched spelling and returns true, or leaves the cursor alone and returns
@@ -266,7 +288,12 @@ scan_operator :: proc(c: ^Cursor) -> (tok: Token, ok: bool) {
 	start_column := c.column
 
 	rest := c.data[start:]
-	for entry in operator_table {
+	if len(rest) == 0 {
+		return {}, false
+	}
+	bucket := &operator_buckets[rest[0]]
+	for k in 0 ..< int(bucket.count) {
+		entry := operator_table[bucket.indices[k]]
 		if len(rest) < len(entry.text) || rest[:len(entry.text)] != entry.text {
 			continue
 		}

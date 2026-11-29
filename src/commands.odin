@@ -5,6 +5,7 @@ import "core:fmt"
 import "core:log"
 import "core:mem"
 import "core:os"
+import "core:strings"
 import "index"
 import "lexer"
 
@@ -111,22 +112,38 @@ run_tokens :: proc(command: []string, allocator: mem.Allocator) -> int {
 	// 3. Tokenize. string(data) is a view, not a copy, so every Token.text
 	//    borrows this buffer and stays valid until the deferred delete.
 	lex := lexer.lexer_init(string(data))
-	tokens, tokenize_err := lexer.tokenize(&lex, allocator)
-	if tokenize_err != nil {
-		log.errorf("tokens: %s: %v", filepath, tokenize_err)
-		return 1
-	}
-	defer delete(tokens, allocator)
 
-	// 4. Emit data to stdout only. The formatter is shared with the golden
-	//    tests so the expected output covers the real CLI path.
-	text, render_err := render_tokens_text(tokens, allocator)
-	if render_err != nil {
-		log.errorf("tokens: %s: %v", filepath, render_err)
+	// 4. Stream tokens through a bounded chunk buffer. This keeps peak memory
+	//    low for large files without paying a write per token. The output
+	//    contract is unchanged.
+	builder, builder_err := strings.builder_make(allocator)
+	if builder_err != nil {
+		log.errorf("tokens: %s: %v", filepath, builder_err)
 		return 1
 	}
-	defer delete(text, allocator)
-	fmt.print(text)
+	defer strings.builder_destroy(&builder)
+	for {
+		tok := lexer.next(&lex)
+		if tok.kind == .EOF {
+			break
+		}
+		fmt.sbprintf(&builder, "%d:%d\t%v\t%q\n", tok.line, tok.column, tok.kind, tok.text)
+		if strings.builder_len(builder) >= 256 * 1024 {
+			if _, write_err := os.write_string(os.stdout, strings.to_string(builder));
+			   write_err != nil {
+				log.errorf("tokens: %s: %v", filepath, write_err)
+				return 1
+			}
+			strings.builder_reset(&builder)
+		}
+	}
+	if strings.builder_len(builder) > 0 {
+		if _, write_err := os.write_string(os.stdout, strings.to_string(builder));
+		   write_err != nil {
+			log.errorf("tokens: %s: %v", filepath, write_err)
+			return 1
+		}
+	}
 
 	// 5. Lexical problems do not stop the scan: the invalid token is already in
 	//    the stream, so report the first one on stderr and still succeed. The

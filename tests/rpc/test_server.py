@@ -7,7 +7,7 @@ import pytest
 from client import Client
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BINARY = REPO_ROOT / "out" / "debug" / "odin-source-indexer"
+BINARY = REPO_ROOT / "out" / "debug" / "odin-lens"
 
 
 @pytest.fixture

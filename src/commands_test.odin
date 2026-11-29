@@ -34,7 +34,7 @@ count_lines_cases :: proc(t: ^testing.T) {
 
 @(test)
 read_source_reads_file :: proc(t: ^testing.T) {
-	path := ".odin-source-indexer-read-source.tmp"
+	path := ".odin-lens-read-source.tmp"
 	payload := "one\ntwo\nthree\n"
 
 	write_err := os.write_entire_file_from_string(path, payload)
@@ -56,7 +56,7 @@ read_source_reads_file :: proc(t: ^testing.T) {
 
 @(test)
 read_source_missing_path :: proc(t: ^testing.T) {
-	data, size, err := read_source(".odin-source-indexer-does-not-exist.tmp", context.allocator)
+	data, size, err := read_source(".odin-lens-does-not-exist.tmp", context.allocator)
 	testing.expect(t, err != nil, "a missing path must return an error")
 	testing.expect(t, data == nil, "no data is returned on error")
 	testing.expect_value(t, size, i64(0))
@@ -64,7 +64,7 @@ read_source_missing_path :: proc(t: ^testing.T) {
 
 @(test)
 read_source_empty_file :: proc(t: ^testing.T) {
-	path := ".odin-source-indexer-empty.tmp"
+	path := ".odin-lens-empty.tmp"
 
 	write_err := os.write_entire_file_from_string(path, "")
 	defer os.remove(path)
@@ -91,18 +91,18 @@ run_tokens_exit_codes :: proc(t: ^testing.T) {
 	context.logger = log.nil_logger()
 	defer context.logger = old_logger
 
-	usage_code := run_tokens([]string{"odin-source-indexer", "tokens"}, context.allocator)
+	usage_code := run_tokens([]string{"odin-lens", "tokens"}, context.allocator)
 	testing.expect_value(t, usage_code, 2)
 
 	io_code := run_tokens(
-		[]string{"odin-source-indexer", "tokens", ".odin-source-indexer-does-not-exist.tmp"},
+		[]string{"odin-lens", "tokens", ".odin-lens-does-not-exist.tmp"},
 		context.allocator,
 	)
 	testing.expect_value(t, io_code, 1)
 
 	// A readable file with a lexical error still exits 0: the token dump is
 	// complete and the error is only a diagnostic on stderr.
-	lex_path := ".odin-source-indexer-lex-error.tmp"
+	lex_path := ".odin-lens-lex-error.tmp"
 	write_err := os.write_entire_file_from_string(lex_path, "\"\\q\"")
 	defer os.remove(lex_path)
 	if !testing.expectf(
@@ -114,7 +114,7 @@ run_tokens_exit_codes :: proc(t: ^testing.T) {
 	) {
 		return
 	}
-	lex_code := run_tokens([]string{"odin-source-indexer", "tokens", lex_path}, context.allocator)
+	lex_code := run_tokens([]string{"odin-lens", "tokens", lex_path}, context.allocator)
 	testing.expect_value(t, lex_code, 0)
 }
 
@@ -126,16 +126,16 @@ run_symbols_exit_codes :: proc(t: ^testing.T) {
 	context.logger = log.nil_logger()
 	defer context.logger = old_logger
 
-	usage_code := run_symbols([]string{"odin-source-indexer", "symbols"}, context.allocator)
+	usage_code := run_symbols([]string{"odin-lens", "symbols"}, context.allocator)
 	testing.expect_value(t, usage_code, 2)
 
 	io_code := run_symbols(
-		[]string{"odin-source-indexer", "symbols", ".odin-source-indexer-does-not-exist.tmp"},
+		[]string{"odin-lens", "symbols", ".odin-lens-does-not-exist.tmp"},
 		context.allocator,
 	)
 	testing.expect_value(t, io_code, 1)
 
-	symbol_path := ".odin-source-indexer-symbols.tmp"
+	symbol_path := ".odin-lens-symbols.tmp"
 	write_err := os.write_entire_file_from_string(
 		symbol_path,
 		"package demo\n\nName :: struct {}\n",
@@ -150,14 +150,11 @@ run_symbols_exit_codes :: proc(t: ^testing.T) {
 	) {
 		return
 	}
-	ok_code := run_symbols(
-		[]string{"odin-source-indexer", "symbols", symbol_path},
-		context.allocator,
-	)
+	ok_code := run_symbols([]string{"odin-lens", "symbols", symbol_path}, context.allocator)
 	testing.expect_value(t, ok_code, 0)
 
 	// An empty file indexes nothing, which GUIDE 6.1 treats as failure.
-	empty_path := ".odin-source-indexer-symbols-empty.tmp"
+	empty_path := ".odin-lens-symbols-empty.tmp"
 	empty_err := os.write_entire_file_from_string(empty_path, "")
 	defer os.remove(empty_path)
 	if !testing.expectf(
@@ -169,15 +166,12 @@ run_symbols_exit_codes :: proc(t: ^testing.T) {
 	) {
 		return
 	}
-	empty_code := run_symbols(
-		[]string{"odin-source-indexer", "symbols", empty_path},
-		context.allocator,
-	)
+	empty_code := run_symbols([]string{"odin-lens", "symbols", empty_path}, context.allocator)
 	testing.expect_value(t, empty_code, 1)
 
 	// JSON mode still emits a valid envelope, but an empty index is failure.
 	empty_json_code := run_symbols(
-		[]string{"odin-source-indexer", "symbols", empty_path, "--json"},
+		[]string{"odin-lens", "symbols", empty_path, "--json"},
 		context.allocator,
 	)
 	testing.expect_value(t, empty_json_code, 1)
@@ -189,10 +183,7 @@ run_symbols_exit_codes :: proc(t: ^testing.T) {
 	}
 	defer delete(temp, context.allocator)
 
-	dir_path, join_err := os.join_path(
-		{temp, "odin-source-indexer-symbols-dir"},
-		context.allocator,
-	)
+	dir_path, join_err := os.join_path({temp, "odin-lens-symbols-dir"}, context.allocator)
 	if !testing.expectf(t, join_err == nil, "join_path: %v", join_err) {
 		return
 	}
@@ -215,10 +206,7 @@ run_symbols_exit_codes :: proc(t: ^testing.T) {
 		return
 	}
 
-	dir_code := run_symbols(
-		[]string{"odin-source-indexer", "symbols", dir_path},
-		context.allocator,
-	)
+	dir_code := run_symbols([]string{"odin-lens", "symbols", dir_path}, context.allocator)
 	testing.expect_value(t, dir_code, 0)
 }
 
@@ -262,7 +250,7 @@ run_symbols_json_flag_test :: proc(t: ^testing.T) {
 	context.logger = log.nil_logger()
 	defer context.logger = old_logger
 
-	path := ".odin-source-indexer-symbols-json.tmp"
+	path := ".odin-lens-symbols-json.tmp"
 	write_err := os.write_entire_file_from_string(path, "package demo\n\nName :: struct {}\n")
 	defer os.remove(path)
 	if !testing.expectf(t, write_err == nil, "could not write fixture %s: %v", path, write_err) {
@@ -271,18 +259,15 @@ run_symbols_json_flag_test :: proc(t: ^testing.T) {
 
 	// The flag is accepted on either side of the path.
 	arg_sets := [][]string {
-		{"odin-source-indexer", "symbols", path, "--json"},
-		{"odin-source-indexer", "symbols", "--json", path},
+		{"odin-lens", "symbols", path, "--json"},
+		{"odin-lens", "symbols", "--json", path},
 	}
 	for args in arg_sets {
 		code := run_symbols(args, context.allocator)
 		testing.expectf(t, code == 0, "run_symbols(%v) = %d, want 0", args, code)
 	}
 
-	bad_code := run_symbols(
-		[]string{"odin-source-indexer", "symbols", path, "--jsn"},
-		context.allocator,
-	)
+	bad_code := run_symbols([]string{"odin-lens", "symbols", path, "--jsn"}, context.allocator)
 	testing.expect_value(t, bad_code, 2)
 }
 
@@ -292,6 +277,6 @@ run_serve_rejects_arguments :: proc(t: ^testing.T) {
 	context.logger = log.nil_logger()
 	defer context.logger = old_logger
 
-	code := run_serve([]string{"odin-source-indexer", "serve", "extra"}, context.allocator)
+	code := run_serve([]string{"odin-lens", "serve", "extra"}, context.allocator)
 	testing.expect_value(t, code, 2)
 }

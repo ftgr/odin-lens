@@ -18,7 +18,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--odin-lens-bin",
         default=None,
-        help="odin-source-indexer binary (default: $ODIN_LENS_BIN or out/debug)",
+        help="odin-lens binary (default: $ODIN_LENS_BIN or out/debug)",
     )
     parser.addoption("--corpus", default=None, help="corpus root (default: $(odin root)/core)")
     parser.addoption("--jobs", type=int, default=0, help="parallel subprocesses (0 = auto)")
@@ -140,7 +140,7 @@ def opts(request: pytest.FixtureRequest) -> Options:
     lens_bin = (
         config.getoption("odin_lens_bin")
         or os.environ.get("ODIN_LENS_BIN")
-        or str(REPO_ROOT / "out" / "debug" / "odin-source-indexer")
+        or str(REPO_ROOT / "out" / "debug" / "odin-lens")
     )
     use_cache = not config.getoption("no_cache")
     refresh = bool(config.getoption("refresh_cache"))

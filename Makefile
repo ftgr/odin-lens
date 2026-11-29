@@ -1,4 +1,4 @@
-# odin-source-indexer — build, check, test, verify
+# odin-lens — build, check, test, verify
 #
 # Strict by default: warnings are errors, style is enforced, unused things fail
 # the build. If a check is too noisy while you are experimenting, run the plain
@@ -8,7 +8,7 @@ ODIN    ?= odin
 ODINFMT ?= odinfmt
 
 OUT         := out
-BIN_NAME    := odin-source-indexer
+BIN_NAME    := odin-lens
 DEBUG_BIN   := $(OUT)/debug/$(BIN_NAME)
 RELEASE_BIN := $(OUT)/release/$(BIN_NAME)
 BENCH_BIN   := $(OUT)/bench

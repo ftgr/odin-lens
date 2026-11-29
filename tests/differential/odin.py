@@ -1,4 +1,4 @@
-"""Odin compiler and odin-source-indexer subprocess helpers for M9.
+"""Odin compiler and odin-lens subprocess helpers for M9.
 
 The compiler is the oracle: only inputs it accepts are evidence about the
 lexer. Everything here is cached by content, compiler version, and flags so a
@@ -24,7 +24,7 @@ CACHE_DIR = REPO_ROOT / ".cache" / "differential"
 
 ODIN_BIN = os.environ.get("ODIN", "odin")
 LENS_BIN = Path(
-    os.environ.get("ODIN_LENS_BIN", str(REPO_ROOT / "out" / "debug" / "odin-source-indexer"))
+    os.environ.get("ODIN_LENS_BIN", str(REPO_ROOT / "out" / "debug" / "odin-lens"))
 )
 
 USE_CACHE = True
@@ -465,7 +465,7 @@ def _binary_stamp() -> tuple[int, int]:
         st = LENS_BIN.stat()
     except OSError as exc:
         raise RuntimeError(
-            f"odin-source-indexer binary not found at {LENS_BIN}; run make build"
+            f"odin-lens binary not found at {LENS_BIN}; run make build"
         ) from exc
     return st.st_mtime_ns, st.st_size
 

@@ -1,4 +1,4 @@
-# Expected differences between the compiler's view and odin-source-indexer.
+# Expected differences between the compiler's view and odin-lens.
 #
 # Every entry must explain itself. Run with --strict-known-issues to fail when
 # an entry no longer matches anything (stale suppressions are bugs).

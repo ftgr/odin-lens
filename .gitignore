@@ -1,6 +1,6 @@
 # Build artefacts
 /out/
-/odin-source-indexer
+/odin-lens
 *.exe
 *.bin
 *.o
@@ -21,4 +21,4 @@ __pycache__/
 .DS_Store
 
 # Test fixtures (created and removed by the tests; ignore leftovers from aborts)
-/.odin-source-indexer-*.tmp
+/.odin-lens-*.tmp

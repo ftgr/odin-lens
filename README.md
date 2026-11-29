@@ -1,4 +1,4 @@
-# odin-source-indexer
+# odin-lens
 
 A source indexer and lexer for [Odin](https://odin-lang.org/), written in Odin.
 The goal is to answer questions like *"where is this symbol declared?"* from the
@@ -51,14 +51,14 @@ tokenized.
 ## Clone and run
 
 ```sh
-git clone https://github.com/ftgr/odin-source-indexer.git
-cd odin-source-indexer
+git clone https://github.com/ftgr/odin-lens.git
+cd odin-lens
 
 make build
-./out/debug/odin-source-indexer help
+./out/debug/odin-lens help
 
 # JSON output is stable and pipeable
-./out/debug/odin-source-indexer symbols src --json | python3 -m json.tool
+./out/debug/odin-lens symbols src --json | python3 -m json.tool
 
 # or build and run in one step
 make run
@@ -147,7 +147,7 @@ in [`BENCHMARKS.md`](BENCHMARKS.md).
 
 ## JSON-RPC server
 
-`./out/debug/odin-source-indexer serve` speaks JSON-RPC 2.0 over stdin/stdout
+`./out/debug/odin-lens serve` speaks JSON-RPC 2.0 over stdin/stdout
 using `Content-Length` framing. stdout contains protocol bytes only; all logs go
 to stderr.
 

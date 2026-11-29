@@ -93,7 +93,7 @@ count_lines :: proc(data: []byte) -> int {
 run_tokens :: proc(command: []string, allocator: mem.Allocator) -> int {
 	// 1. Validate CLI arity: expects e.g. ["prog", "tokens", "<filepath>"].
 	if len(command) != 3 {
-		prog := len(command) > 0 ? command[0] : "odin-source-indexer"
+		prog := len(command) > 0 ? command[0] : "odin-lens"
 		fmt.eprintfln("usage: %s tokens <file>", prog)
 		return 2
 	}
@@ -178,7 +178,7 @@ symbols_walk_error :: proc(
 // symbol was found, 1 for an unreadable root or an empty index, 2 for a usage
 // error.
 run_symbols :: proc(command: []string, allocator: mem.Allocator) -> int {
-	prog := len(command) > 0 ? command[0] : "odin-source-indexer"
+	prog := len(command) > 0 ? command[0] : "odin-lens"
 	if len(command) < 2 {
 		fmt.eprintfln("usage: %s symbols <file-or-dir> [--json]", prog)
 		return 2

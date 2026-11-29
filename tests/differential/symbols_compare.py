@@ -1,4 +1,4 @@
-"""Compare `odin doc` declaration names with odin-source-indexer symbols."""
+"""Compare `odin doc` declaration names with odin-lens symbols."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Known, explained differences between the compiler and odin-source-indexer."""
+"""Known, explained differences between the compiler and odin-lens."""
 
 from __future__ import annotations
 

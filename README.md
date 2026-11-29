@@ -201,4 +201,4 @@ GUIDE.md                    milestones M0–M12 and design notes
 
 ## License
 
-No license has been chosen yet.
+MIT — see [`LICENSE`](LICENSE).
